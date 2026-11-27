@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>股票損益試算簿</title>
+<meta name="description" content="台股買賣紀錄與損益試算，資料存在手機裡，可離線使用。">
+<meta name="theme-color" content="#1c2633">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="股票損益">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --paper:#f2f4f6; --sheet:#fff; --ink:#1c2633; --muted:#5d6876; --rule:#d6dce2; --field:#f1f4f7;
+  --up:#c8322b; --up-soft:#f8e1df; --down:#1f7a46; --down-soft:#dcefe3; --focus:#2d5f8f; --focus-soft:#e3edf7;
+  --warn:#9a6200; --warn-soft:#fbf1dc; --done:#e9edf1; --dt:#7a3f98; --dt-soft:#f2e8f7; --bar:#1c2633; --bar-ink:#f2f4f6;
+  --num:ui-monospace,"SF Mono",Menlo,monospace;
+  --body:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#0f1419; --sheet:#1a2129; --ink:#e3e9ef; --muted:#97a3b0; --rule:#2e3944; --field:#232c36;
+  --up:#ef7b72; --up-soft:#3b2422; --down:#5fc58a; --down-soft:#1d3427; --focus:#80b3dc; --focus-soft:#1d2a38;
+  --warn:#e0b25a; --warn-soft:#352b18; --done:#222a33; --dt:#c79be0; --dt-soft:#2f2238; --bar:#151b22; --bar-ink:#e3e9ef; color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body)}
+body{min-height:100vh;padding-bottom:calc(70px + var(--sb))}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)} .mut{color:var(--muted)}
+
+/* top bar */
+header.top{position:sticky;top:0;z-index:20;background:var(--bar);color:var(--bar-ink);padding:calc(var(--st) + 10px) 16px 10px}
+header.top h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.06em}
+header.top .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header.top small{opacity:.7;font-size:.75rem}
+main{padding:12px 12px 24px;max-width:640px;margin:0 auto;display:grid;gap:12px}
+main>*{min-width:0}
+
+/* summary */
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.sum div{background:var(--sheet);padding:10px 12px;min-width:0}
+.sum .k{display:block;font-size:.72rem;color:var(--muted);letter-spacing:.04em}
+.sum .v{display:block;font-family:var(--num);font-variant-numeric:tabular-nums;font-size:1.15rem;font-weight:700;overflow-wrap:anywhere}
+.sum .s{display:block;font-family:var(--num);font-size:.72rem;color:var(--muted)}
+
+h2{font-size:1rem;margin:6px 4px 0;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-size:.75rem;font-weight:400;color:var(--muted)}
+
+/* cards */
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:12px;display:grid;gap:8px}
+.ch{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ch .code{font-family:var(--num);font-weight:700}
+.ch .name{font-weight:600}
+.ch .right{margin-left:auto}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
+.kv div{min-width:0}
+.kv span{display:block;font-size:.7rem;color:var(--muted)}
+.kv b{display:block;font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:600;font-size:.95rem;overflow-wrap:anywhere}
+.big{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700;font-size:1.25rem}
+.pxrow{display:flex;align-items:center;gap:8px}
+.pxrow label{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.pxrow input{max-width:130px}
+.bar{height:6px;background:var(--field);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--focus)}
+.pnl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:1px dashed var(--rule);padding-top:8px}
+.pnl span{font-size:.78rem;color:var(--muted)}
+
+/* lot cards */
+.lot{cursor:pointer}
+.lot.st-done{background:var(--done)}
+.lot .line{font-family:var(--num);font-size:.85rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 12px}
+.lot .line b{color:var(--ink);font-weight:600}
+.lot .acts{display:flex;gap:8px;justify-content:flex-end}
+.pill{display:inline-block;font-size:.7rem;padding:1px 7px;border-radius:10px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap;line-height:1.5}
+.pill.hold{border-color:var(--focus);color:var(--focus)}
+.pill.part{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.pill.over{border-color:var(--up);color:var(--up);background:var(--up-soft)}
+.pill.dt{border-color:var(--dt);color:var(--dt);background:var(--dt-soft);font-weight:600}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--rule);background:var(--sheet);border-radius:16px;padding:5px 12px;font-size:.85rem}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--sheet);border-radius:10px;padding:10px 16px;font-weight:600;min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn.sm{padding:6px 12px;min-height:36px;font-size:.88rem}
+.btn.danger{background:transparent;color:var(--up);border-color:var(--up)}
+.btn.danger.armed{background:var(--up);color:#fff}
+.btn:active{opacity:.8}
+.empty{color:var(--muted);text-align:center;padding:28px 12px}
+
+/* forms */
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid transparent;border-radius:8px;padding:9px 10px;width:100%;min-height:42px}
+input:focus,select:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-soft)}
+input.num{font-family:var(--num);text-align:right}
+input.auto{color:var(--focus);font-style:italic}
+input.bad{border-color:var(--up);background:var(--up-soft)}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.f{display:grid;gap:3px;min-width:0}
+.f.full{grid-column:1/-1}
+.f>span{font-size:.78rem;color:var(--muted)}
+.f small{font-size:.72rem;color:var(--muted)}
+fieldset{border:1px solid var(--rule);border-radius:12px;padding:10px 12px 12px;margin:0;display:grid;gap:10px;min-width:0}
+legend{font-weight:700;font-size:.9rem;padding:0 6px}
+fieldset.sell{background:var(--down-soft);border-color:transparent}
+fieldset.sell legend{color:var(--down)}
+fieldset.trial{background:var(--focus-soft);border-color:transparent}
+fieldset.trial legend{color:var(--focus)}
+
+/* bottom sheet */
+.sheet{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.35)}
+.sheet .panel{background:var(--paper);border-radius:16px 16px 0 0;max-height:calc(100% - var(--st) - 12px);display:flex;flex-direction:column;width:100%;max-width:640px;margin:0 auto}
+.sheet .bar2{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--rule)}
+.sheet .bar2 b{font-size:1rem}
+.sheet .body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px;display:grid;gap:12px}
+.sheet .foot{display:flex;gap:8px;padding:10px 14px calc(10px + var(--sb));border-top:1px solid var(--rule);background:var(--sheet)}
+.sheet .foot .btn{flex:1}
+.prev{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.prev div span{display:block;font-size:.72rem;color:var(--muted)}
+.prev div b{font-family:var(--num);font-weight:700}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:.85rem}
+
+/* tab bar */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);background:var(--sheet);border-top:1px solid var(--rule);padding-bottom:var(--sb)}
+nav.tabs button{background:none;border:none;padding:8px 0 6px;display:grid;justify-items:center;gap:1px;font-size:.7rem;color:var(--muted);min-height:56px}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button[aria-selected=true]{color:var(--focus);font-weight:600}
+nav.tabs .add{color:var(--sheet)}
+nav.tabs .add i{display:grid;place-items:center;width:40px;height:40px;border-radius:20px;background:var(--ink);color:var(--sheet);margin-top:-2px}
+nav.tabs .add span{color:var(--muted)}
+
+.notes{font-size:.82rem;color:var(--muted);display:grid;gap:6px}
+.notes p{margin:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--sb));background:var(--ink);color:var(--sheet);padding:8px 14px;border-radius:18px;font-size:.85rem;z-index:60;max-width:90%;text-align:center}
+.install{background:var(--focus-soft);border-radius:12px;padding:10px 12px;font-size:.85rem;display:flex;gap:8px;align-items:flex-start}
+.install button{margin-left:auto;background:none;border:none;color:var(--muted);font-size:1rem;padding:0 4px}
+</style>
+</head>
+<body>
+<header class="top"><div class="row"><h1>股票損益試算簿</h1><small id="saved">資料存在這支手機</small></div></header>
+
+<main>
+  <div class="install" id="installTip" hidden>
+    <div>要像 App 一樣使用：在 Safari 按下方的<b>分享</b>按鈕 → <b>加入主畫面</b>。</div>
+    <button type="button" id="installX" aria-label="關閉提示">✕</button>
+  </div>
+
+  <section class="sum" aria-label="總覽">
+    <div><span class="k">持有成本（元）</span><span class="v" id="sCost">—</span><span class="s" id="sCostS"></span></div>
+    <div><span class="k">目前市值（元）</span><span class="v" id="sVal">—</span><span class="s" id="sValS"></span></div>
+    <div><span class="k">未實現損益</span><span class="v" id="sUnr">—</span><span class="s" id="sUnrS"></span></div>
+    <div><span class="k">已實現損益・累積</span><span class="v" id="sReal">—</span><span class="s" id="sRealS"></span></div>
+  </section>
+
+  <!-- 持股 -->
+  <section id="vHold" class="view">
+    <h2>目前持股 <small>填入收盤價即可試算未實現損益</small></h2>
+    <div id="holdList" style="display:grid;gap:10px;margin-top:8px"></div>
+  </section>
+
+  <!-- 紀錄 -->
+  <section id="vLots" class="view" hidden>
+    <h2>買賣紀錄 <small id="lotCount"></small></h2>
+    <div class="chips" id="filters" role="group" aria-label="篩選" style="margin-top:8px"></div>
+    <div id="lotList" style="display:grid;gap:10px;margin-top:4px"></div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="vSet" class="view" hidden>
+    <h2>手續費設定</h2>
+    <div class="card" style="margin-top:8px">
+      <div class="fg">
+        <label class="f full"><span>券商</span><input id="broker" placeholder="例：元大、富邦"></label>
+        <label class="f"><span>手續費折扣（折）</span><input class="num" id="zhe" inputmode="decimal" placeholder="10"><small id="zheHint">2.8 折填 2.8；不打折留空</small></label>
+        <label class="f"><span>最低手續費（元）</span><input class="num" id="minfee" inputmode="numeric" placeholder="20"></label>
+      </div>
+      <div class="pnl"><span>實際手續費率</span><b class="n" id="effRate">0.1425%</b></div>
+      <div class="mut" style="font-size:.8rem" id="effEx"></div>
+    </div>
+
+    <h2>備份與匯入</h2>
+    <div class="card" style="margin-top:8px">
+      <p class="mut" style="margin:0;font-size:.85rem">資料只存在這支手機的 App 裡，不會上傳。換手機或刪除 App 前，請先備份。</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn sm" type="button" id="bkJson">備份資料（JSON）</button>
+        <button class="btn sm ghost" type="button" id="bkXlsx">匯出 Excel</button>
+        <button class="btn sm ghost" type="button" id="imp">匯入備份</button>
+        <input type="file" id="impFile" accept=".json,application/json" hidden>
+      </div>
+      <small class="mut" id="lastBk"></small>
+    </div>
+
+    <h2>說明</h2>
+    <div class="card notes" style="margin-top:8px">
+      <p>手續費 = 成交金額 × 0.1425% × 折扣，未滿最低手續費以最低計；證交稅只在賣出時收：一般股票 0.3%、ETF 0.1%、現股當沖 0.15%。費稅皆無條件捨去到元。</p>
+      <p>買進日和賣出日同一天、且賣出整張（1,000 股的倍數）會自動標示「當沖」，證交稅改用 0.15%（ETF 維持 0.1%）；零股同日買賣照一般交易計算。若自己選過證交稅，以你選的為準。</p>
+      <p>賣出時至少填「賣出價」；賣出日空白會自動填今天（藍色斜體）。「賣出股數」空白表示整筆賣出。</p>
+      <p>已實現損益 = 賣出淨收入 − 買進成本 × 賣出股數 ÷ 買進股數；未實現損益與試算損益都已預先扣掉賣出手續費與證交稅。</p>
+      <p>輸入代號會自動帶出名稱；不在內建表的代號，第一次自己輸入名稱後就會記住。台股習慣：紅色獲利、綠色虧損。</p>
+      <p>同一筆買進若分次賣出，可把該筆拆成兩筆（各記一部分股數）。</p>
+    </div>
+    <div class="mut" style="font-size:.75rem;text-align:center">版本 1.0・離線可用</div>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="vHold" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>持股</button>
+  <button type="button" role="tab" data-tab="vLots" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>紀錄</button>
+  <button type="button" class="add" id="addBtn" aria-label="新增買進"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:22px;height:22px"><path d="M12 5v14M5 12h14"/></svg></i><span>新增買進</span></button>
+  <button type="button" role="tab" data-tab="vSet" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
+</nav>
+
+<!-- edit sheet -->
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="panel">
+    <div class="bar2"><button class="btn sm ghost" type="button" id="cancel">取消</button><b id="sheetT">新增買進</b><button class="btn sm" type="button" id="save">儲存</button></div>
+    <div class="body" id="sheetBody">
+      <fieldset><legend>買進</legend>
+        <div class="fg">
+          <label class="f"><span>代號</span><input id="e_code" list="codeList" autocomplete="off" autocapitalize="characters" placeholder="2330"></label>
+          <label class="f"><span>名稱</span><input id="e_name" placeholder="自動帶出"></label>
+          <label class="f full"><span>買進日 <b class="n" id="e_buyRoc"></b></span><input id="e_buyDate" type="date"></label>
+          <label class="f"><span>買進價（元）</span><input class="num" id="e_buyPrice" inputmode="decimal"></label>
+          <label class="f"><span>股數</span><input class="num" id="e_shares" inputmode="numeric"></label>
+        </div>
+      </fieldset>
+      <fieldset class="sell" id="sellFs"><legend>賣出（賣出時再填）</legend>
+        <div class="fg">
+          <label class="f"><span>賣出價（元）</span><input class="num" id="e_sellPrice" inputmode="decimal"></label>
+          <label class="f"><span>賣出股數</span><input class="num" id="e_sellShares" inputmode="numeric"><small>空白＝全部賣出</small></label>
+          <label class="f full"><span>賣出日 <b class="n" id="e_sellRoc"></b></span><input id="e_sellDate" type="date"></label>
+          <label class="f full"><span>證交稅</span><select id="e_tax"><option value="0.3">0.3% 股票</option><option value="0.1">0.1% ETF</option><option value="0.15">0.15% 當沖</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset class="trial"><legend>試算（未賣出部分）</legend>
+        <label class="f"><span>試算價（元）</span><input class="num" id="e_trialPrice" inputmode="decimal"><small>空白＝用「持股」頁的收盤價</small></label>
+      </fieldset>
+      <div class="prev" id="prev"></div>
+      <div class="warnbox" id="warn" hidden></div>
+      <button class="btn danger" type="button" id="del">刪除這筆</button>
+    </div>
+  </div>
+</div>
+<datalist id="codeList"></datalist>
+<div class="toast" id="toast" hidden></div>
+
+<script src="xlsx.full.min.js" defer></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const KEY = 'stockpnl.v1';
+const fmt0 = new Intl.NumberFormat('zh-TW',{maximumFractionDigits:0});
+const fmt2 = new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtPx = new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2});
+const num = v => { const x = parseFloat(String(v ?? '').replace(/,/g,'')); return isFinite(x) ? x : 0; };
+const has = v => String(v ?? '').trim() !== '' && isFinite(parseFloat(String(v).replace(/,/g,'')));
+const esc = s => String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cls = v => v > 0.5 ? 'up' : v < -0.5 ? 'down' : '';
+const signed = v => (v > 0.5 ? '+' : '') + fmt0.format(Math.round(v));
+const pct = v => (v > 0 ? '+' : '') + fmt2.format(v*100) + '%';
+const FEE = 0.001425;
+
+const TW = Object.fromEntries(`1101 台泥|1102 亞泥|1216 統一|1301 台塑|1303 南亞|1326 台化|1402 遠東新|1476 儒鴻|1503 士電|1504 東元|1513 中興電|1519 華城|1590 亞德客-KY|1605 華新|1802 台玻|2002 中鋼|2027 大成鋼|2059 川湖|2105 正新|2201 裕隆|2207 和泰車|2301 光寶科|2303 聯電|2308 台達電|2313 華通|2317 鴻海|2324 仁寶|2327 國巨|2330 台積電|2337 旺宏|2344 華邦電|2345 智邦|2347 聯強|2352 佳世達|2353 宏碁|2354 鴻準|2356 英業達|2357 華碩|2360 致茂|2368 金像電|2376 技嘉|2377 微星|2379 瑞昱|2382 廣達|2383 台光電|2385 群光|2395 研華|2404 漢唐|2408 南亞科|2409 友達|2412 中華電|2449 京元電子|2454 聯發科|2474 可成|2492 華新科|2498 宏達電|2603 長榮|2606 裕民|2609 陽明|2610 華航|2615 萬海|2618 長榮航|2633 台灣高鐵|2801 彰銀|2834 臺企銀|2880 華南金|2881 富邦金|2882 國泰金|2884 玉山金|2885 元大金|2886 兆豐金|2890 永豐金|2891 中信金|2892 第一金|2912 統一超|3008 大立光|3017 奇鋐|3034 聯詠|3035 智原|3036 文曄|3037 欣興|3044 健鼎|3045 台灣大|3231 緯創|3443 創意|3481 群創|3533 嘉澤|3653 健策|3661 世芯-KY|3702 大聯大|3711 日月光投控|4904 遠傳|4938 和碩|4958 臻鼎-KY|5269 祥碩|5871 中租-KY|5876 上海商銀|5880 合庫金|6176 瑞儀|6239 力成|6269 台郡|6505 台塑化|6669 緯穎|6770 力積電|8046 南電|8454 富邦媒|9904 寶成|9910 豐泰|9921 巨大|9945 潤泰新|3105 穩懋|3293 鈊象|3324 雙鴻|5347 世界|5483 中美晶|6488 環球晶|8069 元太|8299 群聯|0050 元大台灣50|0051 元大中型100|0052 富邦科技|0056 元大高股息|006208 富邦台50|00631L 元大台灣50正2|00632R 元大台灣50反1|00646 元大S&P500|00662 富邦NASDAQ|00679B 元大美債20年|00687B 國泰20年美債|00692 富邦公司治理|00713 元大台灣高息低波|00720B 元大投資級公司債|00757 統一FANG+|00830 國泰費城半導體|00878 國泰永續高股息|00881 國泰台灣5G+|00891 中信關鍵半導體|00892 富邦台灣半導體|00900 富邦特選高股息30|00919 群益台灣精選高息|00929 復華台灣科技優息|00939 統一台灣高息動能|00940 元大台灣價值高息|00415A 主動群益核心`
+  .split('|').map(s => { const i = s.indexOf(' '); return [s.slice(0,i), s.slice(i+1)]; }));
+
+// ---------- state & storage ----------
+let S = {lots:[], prices:{}, names:{}, settings:{zhe:'', minfee:'20', broker:''}, lastBackup:null};
+function load(){
+  try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && Array.isArray(x.lots)) S = Object.assign(S, x); } catch(e){}
+}
+let saveT = null;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); $('saved').textContent = '已存在這支手機'; }
+    catch(e){ $('saved').textContent = '儲存失敗：空間不足？'; toast('儲存失敗，請先備份資料'); }
+  }, 250);
+}
+const nameFor = code => { code = String(code||'').trim().toUpperCase(); return S.names[code] || TW[code] || ''; };
+function refreshCodeList(){
+  const all = Object.assign({}, TW, S.names);
+  $('codeList').innerHTML = Object.keys(all).sort().map(c => `<option value="${esc(c)}">${esc(all[c])}</option>`).join('');
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+// ---------- fees & calculations (same rules as the desktop workbook) ----------
+const discFactor = () => { const z = num(S.settings.zhe); return z > 0 && z < 10 ? z/10 : 1; };
+const fee = amt => amt > 0 ? Math.max(Math.floor(amt*FEE*discFactor()), Math.round(num(S.settings.minfee))) : 0;
+const taxOf = (amt, rate) => Math.floor(amt*num(rate || '0.3')/100);
+const sameDaySell = a => !!(a.buyDate && a.sellDate && a.buyDate === a.sellDate && has(a.sellPrice));
+const soldShares = a => has(a.sellShares) ? num(a.sellShares) : (has(a.sellPrice) ? num(a.shares) : 0);
+const isOddLot = a => { const n = soldShares(a); return n > 0 && n % 1000 !== 0; };
+const isDayTrade = a => sameDaySell(a) && !isOddLot(a);
+const isETF = a => /^00/.test(String(a.code||'').trim());
+const baseTax = a => a.taxSet ? String(a.tax || '0.3') : (isETF(a) ? '0.1' : '0.3');
+const effTax = a => a.taxSet ? String(a.tax || '0.3') : (isETF(a) ? '0.1' : isDayTrade(a) ? '0.15' : '0.3');
+function calc(a){
+  const bp = num(a.buyPrice), sh = num(a.shares);
+  const bAmt = bp*sh, bFee = fee(bAmt), cost = bAmt + bFee;
+  const sold = soldShares(a);
+  const remain = sh - sold;
+  const unitCost = sh ? cost/sh : 0;
+  let net = null, real = null, ret = null;
+  if (has(a.sellPrice) && sold > 0){
+    const sAmt = num(a.sellPrice)*sold;
+    net = sAmt - fee(sAmt) - taxOf(sAmt, effTax(a));
+    const basis = unitCost*sold; real = net - basis; ret = basis ? real/basis : 0;
+  }
+  return {cost, remain, unitCost, net, real, ret, sold, sh, dt: isDayTrade(a) && sold > 0};
+}
+function trial(a, c){
+  if (!(c.remain > 0)) return null;
+  const own = has(a.trialPrice);
+  const close = S.prices[String(a.code||'').trim()]?.price;
+  if (!own && !has(close)) return null;
+  const px = num(own ? a.trialPrice : close), val = px*c.remain;
+  const pnl = val - fee(val) - taxOf(val, baseTax(a)) - c.unitCost*c.remain;
+  const basis = c.unitCost*c.remain;
+  return {px, own, pnl, ret: basis ? pnl/basis : 0};
+}
+const stateOf = c => !c.sh ? 'hold' : c.remain < 0 ? 'over' : c.sold <= 0 ? 'hold' : c.remain === 0 ? 'done' : 'part';
+const PILL = {hold:'<span class="pill hold">持有</span>', part:'<span class="pill part">部分賣出</span>', done:'<span class="pill">已出清</span>', over:'<span class="pill over">超賣</span>'};
+
+// ---------- dates (民國 shown, ISO stored) ----------
+const rocOf = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); return m ? (+m[1]-1911)+'/'+m[2]+'/'+m[3] : ''; };
+const isoToday = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+
+// ---------- holdings ----------
+function holdings(){
+  const map = new Map();
+  for (const a of S.lots){
+    const code = String(a.code||'').trim(); if (!code) continue;
+    const c = calc(a);
+    const h = map.get(code) || {code, name:'', shares:0, cost:0, real:0, lots:0};
+    if (!h.name && a.name) h.name = a.name;
+    if (c.remain > 0){ h.shares += c.remain; h.cost += c.unitCost*c.remain; h.lots++; }
+    if (c.real != null) h.real += c.real;
+    h.tax = h.tax || baseTax(a);
+    map.set(code, h);
+  }
+  return [...map.values()].map(h => {
+    const px = S.prices[h.code]?.price;
+    if (has(px) && h.shares > 0){
+      const val = num(px)*h.shares;
+      h.val = val; h.unr = val - fee(val) - taxOf(val, h.tax) - h.cost; h.ret = h.cost ? h.unr/h.cost : 0;
+    }
+    return h;
+  });
+}
+
+function renderSummary(hs){
+  let cost=0, val=0, unr=0, real=0, priced=0, held=0, pricedCost=0;
+  for (const h of hs){ real += h.real; if (h.shares > 0){ held++; cost += h.cost; if (h.val != null){ priced++; val += h.val; unr += h.unr; pricedCost += h.cost; } } }
+  $('sCost').textContent = fmt0.format(Math.round(cost)); $('sCostS').textContent = held ? `${held} 檔持股` : '目前無持股';
+  $('sVal').textContent = priced ? fmt0.format(val) : '—'; $('sValS').textContent = held && priced < held ? `${held-priced} 檔未填收盤價` : '';
+  $('sUnr').textContent = priced ? signed(unr) : '—'; $('sUnr').className = 'v ' + (priced ? cls(unr) : '');
+  $('sUnrS').textContent = priced && pricedCost ? pct(unr/pricedCost) : '';
+  $('sReal').textContent = signed(real); $('sReal').className = 'v ' + cls(real);
+  let dtR = 0, dtC = 0; for (const a of S.lots){ const c = calc(a); if (c.dt && c.real != null){ dtR += c.real; dtC++; } }
+  $('sRealS').textContent = `總損益 ${signed(real + unr)}` + (dtC ? `・當沖 ${signed(dtR)}` : '');
+}
+
+function renderHold(){
+  const hs = holdings();
+  renderSummary(hs);
+  const held = hs.filter(h => h.shares > 0).sort((a,b) => b.cost - a.cost);
+  const closed = hs.filter(h => !(h.shares > 0) && Math.abs(h.real) > 0.5);
+  const tot = held.reduce((t,h) => t + h.cost, 0);
+  const box = $('holdList');
+  const f = document.activeElement, fcode = f && f.dataset && f.dataset.px != null ? f.dataset.px : null;
+  if (fcode && box.contains(f)) { // typing a price: update numbers in place, keep the keyboard open
+    for (const h of held){ const card = box.querySelector(`[data-code="${CSS.escape(h.code)}"]`); if (card) card.querySelector('.pnlbox').innerHTML = holdPnl(h); }
+    return;
+  }
+  box.innerHTML = (held.length ? held.map(h => `
+    <div class="card" data-code="${esc(h.code)}">
+      <div class="ch"><span class="code">${esc(h.code)}</span><span class="name">${esc(h.name)}</span><span class="right mut n" style="font-size:.8rem">${tot ? fmt2.format(h.cost/tot*100)+'%' : ''}</span></div>
+      <div class="bar" title="投資占比"><i style="width:${tot ? (h.cost/tot*100).toFixed(1) : 0}%"></i></div>
+      <div class="kv">
+        <div><span>持有股數</span><b>${fmt0.format(h.shares)}</b></div>
+        <div><span>平均成本</span><b>${fmt2.format(h.cost/h.shares)}</b></div>
+        <div><span>持有成本</span><b>${fmt0.format(Math.round(h.cost))}</b></div>
+      </div>
+      <div class="pxrow"><label for="px-${esc(h.code)}">收盤價</label><input class="num" id="px-${esc(h.code)}" data-px="${esc(h.code)}" inputmode="decimal" placeholder="輸入" value="${esc(S.prices[h.code]?.price ?? '')}"></div>
+      <div class="pnlbox">${holdPnl(h)}</div>
+    </div>`).join('') : '<div class="empty">目前沒有持股。按下方「＋」新增買進。</div>')
+    + (closed.length ? `<h2 style="margin-top:8px">已出清 <small>已實現損益</small></h2>` + closed.map(h => `
+    <div class="card"><div class="ch"><span class="code">${esc(h.code)}</span><span class="name">${esc(h.name)}</span><span class="right big ${cls(h.real)}" style="font-size:1rem">${signed(h.real)}</span></div></div>`).join('') : '');
+}
+function holdPnl(h){
+  const total = h.real + (h.unr ?? 0);
+  return `<div class="kv">
+    <div><span>市值</span><b>${h.val != null ? fmt0.format(h.val) : '—'}</b></div>
+    <div><span>未實現損益</span><b class="${h.unr != null ? cls(h.unr) : ''}">${h.unr != null ? signed(h.unr) : '—'}</b></div>
+    <div><span>報酬率</span><b class="${h.unr != null ? cls(h.unr) : ''}">${h.unr != null ? pct(h.ret) : '—'}</b></div>
+  </div>
+  <div class="pnl"><span>已實現 <b class="n ${cls(h.real)}">${Math.abs(h.real) > 0.5 ? signed(h.real) : '0'}</b></span><span>總損益 <b class="big ${cls(total)}">${signed(total)}</b></span></div>`;
+}
+
+// ---------- lot list ----------
+let filter = 'all';
+const FILTERS = [['all','全部'],['open','持有中'],['done','已出清'],['dt','當沖']];
+function renderLots(){
+  const codes = [...new Set(S.lots.map(a => String(a.code||'').trim()).filter(Boolean))].sort();
+  $('filters').innerHTML = FILTERS.concat(codes.map(c => ['c:'+c, c + ' ' + (nameFor(c) || S.lots.find(a=>a.code===c)?.name || '')])).map(([k,l]) =>
+    `<button type="button" class="chip" data-filter="${esc(k)}" aria-pressed="${filter===k}">${esc(l.trim())}</button>`).join('');
+  const sorted = S.lots.slice().sort((a,b) => (b.buyDate||'').localeCompare(a.buyDate||'') || (b.order??0) - (a.order??0));
+  const list = sorted.filter(a => { const c = calc(a), st = stateOf(c);
+    return filter === 'all' || (filter === 'open' && c.remain > 0) || (filter === 'done' && st === 'done') || (filter === 'dt' && c.dt) || filter === 'c:' + String(a.code||'').trim(); });
+  let real = 0; for (const a of list){ const c = calc(a); if (c.real != null) real += c.real; }
+  $('lotCount').innerHTML = `${list.length} 筆・已實現 <span class="${cls(real)}">${signed(real)}</span>`;
+  $('lotList').innerHTML = list.length ? list.map(lotCard).join('') : '<div class="empty">沒有符合的紀錄。</div>';
+}
+function lotCard(a){
+  const c = calc(a), st = stateOf(c), t = trial(a, c);
+  const sell = c.sold > 0 && has(a.sellPrice);
+  return `<div class="card lot ${st==='done' ? 'st-done' : ''}" data-id="${esc(a.id)}" role="button" tabindex="0">
+    <div class="ch"><span class="code">${esc(a.code)}</span><span class="name">${esc(a.name)}</span>${PILL[st]}${c.dt ? '<span class="pill dt">當沖</span>' : ''}
+      <span class="right ${sell ? cls(c.real) : ''} big" style="font-size:1rem">${sell ? signed(c.real) : ''}</span></div>
+    <div class="line"><span>買 ${rocOf(a.buyDate)}</span><span><b>${fmtPx.format(num(a.buyPrice))}</b> × ${fmt0.format(c.sh)} 股</span><span>成本 ${fmt0.format(c.cost)}</span></div>
+    ${sell ? `<div class="line"><span>賣 ${rocOf(a.sellDate)}</span><span><b>${fmtPx.format(num(a.sellPrice))}</b> × ${fmt0.format(c.sold)} 股</span><span>淨收 ${fmt0.format(c.net)}</span><span class="${cls(c.real)}">${pct(c.ret)}</span></div>` : ''}
+    ${c.remain > 0 ? `<div class="line"><span>剩 ${fmt0.format(c.remain)} 股</span>${t ? `<span>試算 ${t.own ? '自訂' : '收盤'} ${fmtPx.format(t.px)}</span><span class="${cls(t.pnl)}"><b class="${cls(t.pnl)}">${signed(t.pnl)}</b> ${pct(t.ret)}</span>` : '<span>填收盤價可試算</span>'}
+      <span style="margin-left:auto"><button class="btn sm ghost" type="button" data-sell>賣出</button></span></div>` : ''}
+  </div>`;
+}
+
+function renderAll(){ renderHold(); renderLots(); }
+
+// ---------- edit sheet ----------
+let edit = null; // working copy
+const F = ['code','name','buyDate','buyPrice','shares','sellPrice','sellShares','sellDate','tax','trialPrice'];
+function openSheet(a, focusSell){
+  edit = a ? Object.assign({}, a) : {id:newId(), code:'', name:'', buyDate:isoToday(), buyPrice:'', shares:'1000', sellDate:'', sellPrice:'', sellShares:'', tax:'0.3', created:Date.now(), order:Date.now(), isNew:true};
+  for (const k of F) $('e_'+k).value = edit[k] ?? '';
+  $('e_tax').value = effTax(edit);
+  $('e_sellDate').classList.toggle('auto', !!edit.sellDateAuto);
+  $('sheetT').textContent = edit.isNew ? '新增買進' : (focusSell ? '賣出' : '編輯紀錄');
+  $('del').hidden = !!edit.isNew; disarm();
+  $('sheet').hidden = false; document.body.style.overflow = 'hidden';
+  updPrev();
+  setTimeout(() => {
+    if (focusSell) { $('sellFs').scrollIntoView({block:'start'}); $('e_sellPrice').focus(); }
+    else if (edit.isNew) $('e_code').focus();
+    else $('sheetBody').scrollTop = 0;
+  }, 60);
+}
+function closeSheet(){ $('sheet').hidden = true; document.body.style.overflow = ''; edit = null; }
+function updPrev(){
+  const a = edit, c = calc(a), t = trial(a, c);
+  $('e_buyRoc').textContent = rocOf(a.buyDate) ? '（民國 ' + rocOf(a.buyDate) + '）' : '';
+  $('e_sellRoc').textContent = rocOf(a.sellDate) ? '（民國 ' + rocOf(a.sellDate) + '）' : '';
+  $('e_sellShares').placeholder = has(a.sellPrice) ? '全部 ' + fmt0.format(num(a.shares)) : '';
+  const close = S.prices[String(a.code||'').trim()]?.price;
+  $('e_trialPrice').placeholder = has(close) ? '收盤 ' + close : '';
+  $('prev').innerHTML = `
+    <div><span>買進成本（含手續費）</span><b>${c.sh ? fmt0.format(c.cost) : '—'}</b></div>
+    <div><span>剩餘股數</span><b>${c.sh ? fmt0.format(c.remain) : '—'}</b> ${c.sh ? PILL[stateOf(c)] : ''}${c.dt ? '<span class="pill dt">當沖</span>' : ''}</div>
+    <div><span>賣出淨收入（扣費稅）</span><b>${c.net != null ? fmt0.format(c.net) : '—'}</b></div>
+    <div><span>已實現損益</span><b class="${c.real != null ? cls(c.real) : ''}">${c.real != null ? signed(c.real) + ' <small>' + pct(c.ret) + '</small>' : '—'}</b></div>
+    <div style="grid-column:1/-1"><span>試算損益（未賣出部分，已扣賣出費稅）</span><b class="${t ? cls(t.pnl) : ''}">${t ? signed(t.pnl) + ' <small>' + pct(t.ret) + '・' + (t.own ? '自訂價 ' : '收盤價 ') + fmtPx.format(t.px) + '</small>' : (c.remain > 0 ? '填收盤價或試算價' : '已賣完')}</b></div>`;
+  const w = [];
+  if (c.remain < 0) w.push('賣出股數大於買進股數（超賣），請確認。');
+  if (sameDaySell(a) && isOddLot(a)) w.push('同日買賣零股不算當沖，證交稅以一般 0.3% 計算。');
+  $('warn').hidden = !w.length; $('warn').textContent = w.join(' ');
+}
+$('sheetBody').addEventListener('input', e => {
+  const el = e.target; if (!edit || !el.id || !el.id.startsWith('e_')) return;
+  const k = el.id.slice(2);
+  let v = el.value;
+  if (k === 'code') { v = v.trim().toUpperCase(); const n = nameFor(v);
+    if (n && (!edit.name || edit.nameAuto !== false)) { edit.name = n; edit.nameAuto = true; $('e_name').value = n; }
+    else if (!n && edit.nameAuto) { edit.name = ''; $('e_name').value = ''; } }
+  else if (k === 'name') edit.nameAuto = false;
+  else if (k === 'tax') { edit.taxSet = true; }
+  else if (['buyPrice','shares','sellPrice','sellShares','trialPrice'].includes(k)) v = v.replace(/,/g,'').trim();
+  edit[k] = v;
+  if (k === 'sellPrice') {
+    if (has(v) && !edit.sellDate) { edit.sellDate = isoToday(); edit.sellDateAuto = true; $('e_sellDate').value = edit.sellDate; $('e_sellDate').classList.add('auto'); }
+    else if (!has(v) && edit.sellDateAuto) { edit.sellDate = ''; edit.sellDateAuto = false; $('e_sellDate').value = ''; $('e_sellDate').classList.remove('auto'); }
+  }
+  if (k === 'sellDate') { edit.sellDateAuto = false; el.classList.remove('auto'); }
+  if (!edit.taxSet) { edit.tax = effTax(edit); $('e_tax').value = edit.tax; }
+  updPrev();
+});
+$('save').addEventListener('click', () => {
+  const a = edit; if (!a) return;
+  const bad = [];
+  $('e_code').classList.toggle('bad', !a.code); if (!a.code) bad.push('代號');
+  $('e_buyPrice').classList.toggle('bad', !(num(a.buyPrice) > 0)); if (!(num(a.buyPrice) > 0)) bad.push('買進價');
+  $('e_shares').classList.toggle('bad', !(num(a.shares) > 0)); if (!(num(a.shares) > 0)) bad.push('股數');
+  if (bad.length) { toast('請填寫：' + bad.join('、')); return; }
+  const isNew = a.isNew; delete a.isNew; a.example = false;
+  if (!a.taxSet) a.tax = effTax(a);
+  // remember names typed for codes outside the built-in table
+  const code = a.code.trim().toUpperCase(), nm = String(a.name||'').trim();
+  if (code && nm && TW[code] !== nm && a.nameAuto === false) { S.names[code] = nm; refreshCodeList(); }
+  const i = S.lots.findIndex(x => x.id === a.id);
+  if (i >= 0) S.lots[i] = a; else S.lots.push(a);
+  save(); closeSheet(); renderAll(); toast(isNew ? '已新增' : '已儲存');
+});
+$('cancel').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+let armT = null;
+function disarm(){ clearTimeout(armT); $('del').classList.remove('armed'); $('del').textContent = '刪除這筆'; }
+$('del').addEventListener('click', () => {
+  const b = $('del');
+  if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再按一次確定刪除'; armT = setTimeout(disarm, 3500); return; }
+  S.lots = S.lots.filter(x => x.id !== edit.id); save(); closeSheet(); renderAll(); toast('已刪除');
+});
+
+// ---------- events ----------
+$('lotList').addEventListener('click', e => {
+  const card = e.target.closest('.lot'); if (!card) return;
+  const a = S.lots.find(x => x.id === card.dataset.id); if (a) openSheet(a, !!e.target.closest('[data-sell]'));
+});
+$('lotList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('lot')) e.target.click(); });
+$('filters').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; renderLots(); });
+$('holdList').addEventListener('input', e => {
+  const inp = e.target.closest('[data-px]'); if (!inp) return;
+  const code = inp.dataset.px; S.prices[code] = {code, price: inp.value.replace(/,/g,'').trim(), updated: Date.now()};
+  save(); renderHold();
+});
+$('holdList').addEventListener('change', () => renderAll());
+$('addBtn').addEventListener('click', () => openSheet(null));
+document.querySelector('nav.tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  for (const x of document.querySelectorAll('[data-tab]')) x.setAttribute('aria-selected', x === b);
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== b.dataset.tab;
+  if (b.dataset.tab === 'vLots') renderLots();
+  if (b.dataset.tab === 'vHold') renderHold();
+  window.scrollTo(0,0);
+});
+
+// settings
+function renderFee(){
+  const f = discFactor();
+  $('effRate').textContent = (FEE*f*100).toFixed(4).replace(/0+$/,'').replace(/\.$/,'') + '%';
+  $('effEx').textContent = `買賣 10 萬元手續費 ${fmt0.format(fee(100000))} 元` + (f < 1 ? `（原價 ${fmt0.format(Math.floor(100000*FEE))} 元）` : '');
+  const z = num(S.settings.zhe);
+  $('zheHint').innerHTML = z >= 10 && z !== 10 ? `<span class="up">填 ${esc(S.settings.zhe)} 會當成不打折；若是 ${fmtPx.format(z/10)} 折請填 ${fmtPx.format(z/10)}</span>` : '2.8 折填 2.8；不打折留空';
+}
+for (const k of ['zhe','minfee','broker']) $(k).addEventListener('input', e => { S.settings[k] = e.target.value.trim(); save(); renderFee(); renderAll(); });
+
+// ---------- backup / export / import ----------
+const stamp = () => { const d = new Date(); return (d.getFullYear()-1911) + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0'); };
+async function deliver(blob, filename){
+  const file = new File([blob], filename, {type: blob.type});
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title: filename}); return true; }
+    catch(e){ if (e && e.name === 'AbortError') return false; }
+  }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000); return true;
+}
+$('bkJson').addEventListener('click', async () => {
+  const data = {app:'stock-pnl', version:1, exported:new Date().toISOString(), lots:S.lots, prices:S.prices, names:S.names, settings:S.settings};
+  const ok = await deliver(new Blob([JSON.stringify(data, null, 1)], {type:'application/json'}), `股票損益備份_${stamp()}.json`);
+  if (ok) { S.lastBackup = Date.now(); save(); renderBk(); toast('備份檔已產生，請存到「檔案」或傳給自己'); }
+});
+$('bkXlsx').addEventListener('click', async () => {
+  if (typeof XLSX === 'undefined') { toast('Excel 元件還沒載入，請稍候再試'); return; }
+  await deliver(new Blob([buildWorkbook()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `股票損益試算簿_${stamp()}.xlsx`);
+});
+$('imp').addEventListener('click', () => $('impFile').click());
+$('impFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  let x; try { x = JSON.parse(await f.text()); } catch(err){ toast('無法讀取：不是備份檔'); return; }
+  if (!x || !Array.isArray(x.lots)) { toast('無法讀取：檔案裡沒有買賣紀錄'); return; }
+  const msg = S.lots.length ? `匯入會取代目前的 ${S.lots.length} 筆紀錄，改成備份檔裡的 ${x.lots.length} 筆。確定嗎？` : `匯入 ${x.lots.length} 筆紀錄？`;
+  if (!confirm(msg)) return;
+  S.lots = x.lots.map(a => Object.assign({}, a, {id: a.id || newId()}));
+  S.prices = x.prices || {}; S.names = x.names || {}; S.settings = Object.assign({zhe:'', minfee:'20', broker:''}, x.settings || {});
+  save(); refreshCodeList(); fillSettings(); renderFee(); renderAll(); toast(`已匯入 ${S.lots.length} 筆`);
+});
+function renderBk(){ $('lastBk').textContent = S.lastBackup ? '上次備份：' + new Date(S.lastBackup).toLocaleString('zh-TW') : '還沒有備份過'; }
+function buildWorkbook(){
+  const r2 = v => v == null ? '' : Math.round(v*100)/100;
+  const lotRows = [['代號','名稱','買進日','買進價','買進股數','買進成本(含手續費)','賣出日','賣出價','賣出股數','證交稅率%','交易類型','剩餘股數','狀態','賣出淨收入','已實現損益','報酬率%','試算價','試算價來源','試算損益','試算報酬率%']];
+  const ST = {hold:'持有', part:'部分賣出', done:'已出清', over:'超賣'};
+  for (const a of S.lots.slice().sort((p,q) => (p.buyDate||'').localeCompare(q.buyDate||''))){
+    const c = calc(a), t = trial(a, c);
+    lotRows.push([a.code||'', a.name||'', rocOf(a.buyDate), num(a.buyPrice), num(a.shares), c.cost,
+      rocOf(a.sellDate), has(a.sellPrice) ? num(a.sellPrice) : '', c.sold > 0 ? c.sold : '', num(effTax(a)), c.dt ? '當沖' : (c.sold > 0 ? '一般' : ''),
+      c.remain, ST[stateOf(c)], c.net ?? '', r2(c.real), c.ret == null ? '' : r2(c.ret*100),
+      ...(t ? [t.px, t.own ? '自訂價' : '收盤價', r2(t.pnl), r2(t.ret*100)] : ['','','',''])]);
+  }
+  const holdRows = [['代號','名稱','持有股數','平均成本','收盤價','持有成本','投資占比%','市值','未實現損益(扣賣出費稅)','報酬率%','已實現損益','總損益']];
+  const hl = holdings(), tc = hl.filter(h => h.shares > 0).reduce((t,h) => t + h.cost, 0);
+  for (const h of hl){
+    if (!(h.shares > 0 || Math.abs(h.real) > 0.5)) continue;
+    holdRows.push([h.code, h.name, h.shares, h.shares ? r2(h.cost/h.shares) : '', has(S.prices[h.code]?.price) ? num(S.prices[h.code].price) : '',
+      r2(h.cost), h.shares > 0 && tc ? r2(h.cost/tc*100) : '', h.val ?? '', r2(h.unr), h.ret == null ? '' : r2(h.ret*100), r2(h.real), r2(h.real + (h.unr ?? 0))]);
+  }
+  const setRows = [['項目','設定'],['券商', S.settings.broker||''],['手續費折扣(折)', S.settings.zhe||'不打折'],['實際手續費率', $('effRate').textContent],['最低手續費(元)', num(S.settings.minfee)],['匯出時間', new Date().toLocaleString('zh-TW')]];
+  const wb = XLSX.utils.book_new();
+  const add = (rows, name, w) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = w.map(x => ({wch:x})); XLSX.utils.book_append_sheet(wb, ws, name); };
+  add(lotRows, '買賣紀錄', [8,14,11,9,9,16,11,9,9,10,9,9,9,12,12,9,9,10,10,11]);
+  add(holdRows, '目前持股', [8,14,10,10,10,12,12,12,20,9,12,12]);
+  add(setRows, '手續費設定', [16,22]);
+  return XLSX.write(wb, {bookType:'xlsx', type:'array'});
+}
+
+// ---------- misc ----------
+let toastT = null;
+function toast(t){ const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+function fillSettings(){ for (const k of ['zhe','minfee','broker']) $(k).value = S.settings[k] ?? ''; }
+const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let tipOff = false; try { tipOff = localStorage.getItem('stockpnl.tipOff') === '1'; } catch(e){}
+$('installTip').hidden = standalone || !isIOS || tipOff;
+$('installX').addEventListener('click', () => { $('installTip').hidden = true; try { localStorage.setItem('stockpnl.tipOff','1'); } catch(e){} });
+
+load(); refreshCodeList(); fillSettings(); renderFee(); renderBk(); renderAll();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
